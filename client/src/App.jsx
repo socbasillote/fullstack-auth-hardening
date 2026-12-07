@@ -6,6 +6,7 @@ import PublicRoute from "./pages/components/Publicroute";
 import Dashboard from "./pages/Dashboard";
 import LoginPage from "./pages/LoginPage";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import RegisterPage from "./pages/RegisterPage";
 
 function App() {
   return (
@@ -14,7 +15,7 @@ function App() {
         <Route element={<PublicRoute />}>
           <Route path="/" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
