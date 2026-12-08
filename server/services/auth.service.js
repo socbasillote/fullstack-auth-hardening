@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import {
   findUserByEmail,
   createUser,
+  findUserByEmailLogin,
 } from "../repositories/user.repository.js";
 
 export async function registerUser(input) {
@@ -86,6 +87,65 @@ export async function registerUser(input) {
     ok: true,
     user: {
       id: userId.toString(),
+      name: user.name,
+      email: user.email,
+    },
+  };
+}
+
+export async function loginService(input) {
+  const { email, password } = input ?? {};
+
+  // Input validation
+  if (typeof email !== "string" || typeof password !== "string") {
+    return {
+      ok: false,
+      reason: "INVALID_INPUT",
+      message: "Invalid input",
+    };
+  }
+
+  // Normalize email
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (
+    !normalizedEmail ||
+    normalizedEmail.length > 254 ||
+    !password ||
+    Array.from(password).length > 128
+  ) {
+    return {
+      ok: false,
+      reason: "INVALID_INPUT",
+      message: "Invalid input",
+    };
+  }
+
+  const user = await findUserByEmailLogin(normalizedEmail);
+  console.log(user.passwordHash);
+
+  if (!user || !user.passwordHash) {
+    return {
+      ok: false,
+      reason: "INVALID_CREDENTIALS",
+      message: "Invalid email or password",
+    };
+  }
+
+  const isValid = await argon2.verify(user.passwordHash, password);
+
+  if (!isValid) {
+    return {
+      ok: false,
+      reason: "INVALID_CREDENTIALS",
+      message: "Invalid email or password",
+    };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id: user._id.toString(),
       name: user.name,
       email: user.email,
     },

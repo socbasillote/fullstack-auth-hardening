@@ -18,3 +18,7 @@ export async function createUser(user) {
     throw error;
   }
 }
+
+export async function findUserByEmailLogin(email) {
+  return users.findOne({ email });
+}

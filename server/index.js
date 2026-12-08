@@ -89,7 +89,7 @@ app.get("/api/health", async (req, res) => {
 
 app.use("/api/auth", authRoutes);
 
-app.post("/api/auth/login", async (req, res) => {
+/* app.post("/api/auth/login", async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
 
@@ -123,7 +123,7 @@ app.post("/api/auth/login", async (req, res) => {
 
     // 4. Verify password
 
-    const passwordHash = user?.passwordHash ?? dummyPasswordHash;
+    const passwordHash = user?.passwordHash;
 
     const isValid = await argon2.verify(passwordHash, password);
 
@@ -168,7 +168,7 @@ app.post("/api/auth/login", async (req, res) => {
       message: "Internal server error",
     });
   }
-});
+}); */
 
 app.get("/api/auth/me", requireAuth, (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -243,36 +243,6 @@ app.get("/api/settings", requireAuth, (req, res) => {
   res.json({
     email: req.user.email,
   });
-});
-
-app.post("/api/auth/logout", async (req, res) => {
-  try {
-    res.set("Cache-Control", "no-store");
-
-    await new Promise((resolve, reject) => {
-      req.session.destroy((error) => {
-        if (error) return reject(error);
-        resolve();
-      });
-    });
-
-    res.clearCookie("sid", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-    });
-
-    return res.status(200).json({
-      message: "Logged out successfully",
-    });
-  } catch (error) {
-    console.log("Logout failed:", error);
-
-    return res.status(500).json({
-      message: "Logout failed",
-    });
-  }
 });
 
 async function startServer() {
