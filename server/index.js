@@ -17,9 +17,12 @@ import {
   requireOwnerOrAdmin,
 } from "./middleware/auth.middleware.js";
 
+import { errorHandler } from "./middleware/error.middleware.js";
+import { requestLogger } from "./middleware/logger.middleware.js";
+
 const app = express();
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 const users = db.collection("users");
 
@@ -39,6 +42,8 @@ app.use(
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET is required");
 }
+
+app.use(requestLogger);
 
 app.use(
   session({
@@ -83,6 +88,20 @@ app.get("/api/health", async (req, res) => {
     res.status(503).json({
       status: "unavailable",
       database: "disconnected",
+    });
+  }
+});
+
+app.get("/api/health/ready", async (req, res) => {
+  try {
+    await db.command({ ping: 1 });
+
+    res.status(200).json({
+      status: "ready",
+    });
+  } catch {
+    res.status(503).json({
+      status: "not_ready",
     });
   }
 });
@@ -244,6 +263,8 @@ app.get("/api/settings", requireAuth, (req, res) => {
     email: req.user.email,
   });
 });
+
+app.use(errorHandler);
 
 async function startServer() {
   try {

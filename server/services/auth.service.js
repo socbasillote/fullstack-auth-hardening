@@ -1,98 +1,98 @@
-import argon2 from "argon2";
-
 import {
   findUserByEmail,
   createUser,
   findUserByEmailLogin,
 } from "../repositories/user.repository.js";
 
-export async function registerUser(input) {
-  const { name, email, password } = input ?? {};
+import argon2 from "argon2";
 
-  // Type validation
-  if (
-    typeof name !== "string" ||
-    typeof email !== "string" ||
-    typeof password !== "string"
-  ) {
-    return {
-      ok: false,
-      reason: "INVALID_INPUT",
-      message: "All fields must be strings",
+export function createAuthService({ userRepository, passwordHasher }) {
+  async function registerUser(input) {
+    const { name, email, password } = input ?? {};
+
+    // Type validation
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
+      return {
+        ok: false,
+        reason: "INVALID_INPUT",
+        message: "All fields must be strings",
+      };
+    }
+
+    // Normalization
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLocaleLowerCase();
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const passwordLength = Array.from(password).length;
+
+    // Value validation
+    if (
+      !normalizedName ||
+      normalizedName.length > 100 ||
+      normalizedEmail.length > 254 ||
+      !emailPattern.test(normalizedEmail) ||
+      passwordLength < 5 ||
+      passwordLength > 128
+    ) {
+      return {
+        ok: false,
+        reason: "INVALID_INPUT",
+        message: "Invalid name, email or password",
+      };
+    }
+
+    // Check existing account
+    const existingUser = await userRepository.findUserByEmail(normalizedEmail);
+
+    if (existingUser) {
+      return {
+        ok: false,
+        reason: "EMAIL_EXISTS",
+        message: "Email is already registered",
+      };
+    }
+
+    // Hash password
+    const passwordHash = await passwordHasher.hashPassword(password);
+
+    const user = {
+      name: normalizedName,
+      email: normalizedEmail,
+      passwordHash,
+      role: "user",
+      createdAt: new Date(),
     };
-  }
 
-  // Normalization
-  const normalizedName = name.trim();
-  const normalizedEmail = email.trim().toLocaleLowerCase();
+    // Persist user
+    const userId = await userRepository.createUser(user);
 
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const passwordLength = Array.from(password).length;
+    if (userId === null) {
+      return {
+        ok: false,
+        reason: "EMAIL_EXISTS",
+        message: "Email is already regsitered",
+      };
+    }
 
-  // Value validation
-  if (
-    !normalizedName ||
-    normalizedName.length > 100 ||
-    normalizedEmail.length > 254 ||
-    !emailPattern.test(normalizedEmail) ||
-    passwordLength < 5 ||
-    passwordLength > 128
-  ) {
     return {
-      ok: false,
-      reason: "INVALID_INPUT",
-      message: "Invalid name, email or password",
-    };
-  }
-
-  // Check existing account
-  const existingUser = await findUserByEmail(normalizedEmail);
-
-  if (existingUser) {
-    return {
-      ok: false,
-      reason: "EMAIL_EXISTS",
-      message: "Email is already registered",
-    };
-  }
-
-  // Hash password
-  const passwordHash = await argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  });
-
-  const user = {
-    name: normalizedName,
-    email: normalizedEmail,
-    passwordHash,
-    role: "user",
-    createdAt: new Date(),
-  };
-
-  // Persist user
-  const userId = await createUser(user);
-
-  if (userId === null) {
-    return {
-      ok: false,
-      reason: "EMAIL_EXISTS",
-      message: "Email is already regsitered",
+      ok: true,
+      user: {
+        id: userId.toString(),
+        name: user.name,
+        email: user.email,
+      },
     };
   }
 
   return {
-    ok: true,
-    user: {
-      id: userId.toString(),
-      name: user.name,
-      email: user.email,
-    },
+    registerUser,
   };
 }
-
 export async function loginService(input) {
   const { email, password } = input ?? {};
 

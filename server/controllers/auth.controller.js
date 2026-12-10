@@ -1,8 +1,9 @@
-import { registerUser, loginService } from "../services/auth.service.js";
+import { loginService } from "../services/auth.service.js";
+import { authService } from "../auth.dependencies.js";
 
-export async function register(req, res) {
+export async function register(req, res, next) {
   try {
-    const result = await registerUser(req.body);
+    const result = await authService.registerUser(req.body);
 
     if (!result.ok) {
       const status = result.reason === "EMAIL_EXISTS" ? 409 : 400;
@@ -17,11 +18,7 @@ export async function register(req, res) {
       user: result.user,
     });
   } catch (error) {
-    console.error("Registration failed", error.name);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    next(error);
   }
 }
 
@@ -64,7 +61,7 @@ export async function loginUser(req, res) {
     });
   } catch (error) {
     console.error("Login failed", error.name);
-
+    console.error(error.stack);
     return res.status(500).json({
       message: "Internal server error",
     });
