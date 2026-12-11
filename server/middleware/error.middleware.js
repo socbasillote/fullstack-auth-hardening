@@ -24,6 +24,14 @@ export function errorHandler(err, req, res, next) {
     });
   }
 
+  if (err.code === "CAPACITY_EXCEEDED") {
+    res.setHeader("Retry-After", "2");
+
+    return res.status(503).json({
+      message: "Server is busy. Try again later.",
+    });
+  }
+
   return res.status(500).json({
     message: "Internal server error",
   });

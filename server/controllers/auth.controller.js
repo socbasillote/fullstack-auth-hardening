@@ -1,4 +1,3 @@
-import { loginService } from "../services/auth.service.js";
 import { authService } from "../auth.dependencies.js";
 
 export async function register(req, res, next) {
@@ -27,7 +26,7 @@ export async function loginUser(req, res) {
     res.set("Cache-Control", "no-store");
 
     // 1. Authenticate user
-    const result = await loginService(req.body);
+    const result = await authService.loginUser(req.body);
 
     if (!result.ok) {
       const status = result.reason === "INVALID_INPUT" ? 400 : 401;

@@ -8,7 +8,7 @@ import { ObjectId } from "mongodb";
 
 import session from "express-session";
 import MongoStore from "connect-mongo";
-
+import helmet from "helmet";
 import authRoutes from "./routes/auth.routes.js";
 
 import {
@@ -19,16 +19,29 @@ import {
 
 import { errorHandler } from "./middleware/error.middleware.js";
 import { requestLogger } from "./middleware/logger.middleware.js";
+import {
+  requireTrustedOrigin,
+  trustedOrigin,
+} from "./middleware/origin.middleware.js";
 
 const app = express();
+
+app.use(helmet());
+
+if (process.env.BEHIND_PROXY === "true") {
+  app.set("trust proxy", 1);
+}
 
 const PORT = process.env.PORT || 3000;
 
 const users = db.collection("users");
 
+let server;
+let isShuttingDown = false;
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: trustedOrigin,
     credentials: true,
   }),
 );
@@ -45,6 +58,7 @@ if (!process.env.SESSION_SECRET) {
 
 app.use(requestLogger);
 
+app.use("/api", requireTrustedOrigin);
 app.use(
   session({
     name: "sid",
@@ -93,6 +107,12 @@ app.get("/api/health", async (req, res) => {
 });
 
 app.get("/api/health/ready", async (req, res) => {
+  if (isShuttingDown) {
+    return res.status(503).json({
+      status: "shutting_down",
+    });
+  }
+
   try {
     await db.command({ ping: 1 });
 
@@ -272,7 +292,7 @@ async function startServer() {
 
     await users.createIndex({ email: 1 }, { unique: true });
 
-    app.listen(PORT, () => {
+    server = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (error) {
@@ -280,5 +300,63 @@ async function startServer() {
     process.exit(1);
   }
 }
+
+async function shutdown(signal) {
+  if (isShuttingDown) return;
+
+  isShuttingDown = true;
+
+  console.log(`Received ${signal}`);
+
+  console.log("Graceful shutdown started");
+
+  const forceShutdown = setTimeout(() => {
+    console.error("Shutdown deadline exceeded");
+
+    server?.closeAllConnections();
+
+    process.exit(1);
+  }, 15000);
+
+  try {
+    // 1. Stop accepting new connections
+    // Wait for ongoing HTTP requests to finish.
+
+    if (server) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => {
+          if (error) return reject(error);
+
+          resolve();
+        });
+      });
+    }
+
+    // 2. Release sesion store resources
+
+    await sessionStorage.close();
+
+    // 3. Release aplication database resources
+
+    await closeDB();
+
+    // 4. Exit sucessfully
+    clearTimeout(forceShutdown);
+
+    console.log("Graceful shutdown completed");
+
+    process.exit(0);
+  } catch (error) {
+    clearTimeout(forceShutdown);
+
+    console.error("Shutdown failed", error.name);
+
+    process.exit(1);
+  }
+}
+
+process.on("SIGTERM", () => {
+  shutdown("SIGTERM");
+});
 
 startServer();

@@ -1,7 +1,7 @@
 import "./App.css";
 
 import ProtectedRoute from "./pages/components/ProtectedRoute";
-import PublicRoute from "./pages/components/Publicroute";
+import PublicRoute from "./pages/components/PublicRoute";
 
 import Dashboard from "./pages/Dashboard";
 import LoginPage from "./pages/LoginPage";

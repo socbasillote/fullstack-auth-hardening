@@ -33,6 +33,7 @@ test("concurrent registration creates only one account", async () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Origin: "http://localhost:5173",
         },
         body: JSON.stringify(input),
       });

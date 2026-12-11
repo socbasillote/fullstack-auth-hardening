@@ -40,7 +40,7 @@ test("registers a new user", async () => {
   assert.equal(result.user.passwordHash, undefined);
 });
 
-/* test("rejects duplicate registration", async () => {
+test("rejects duplicate registration", async () => {
   // ARRANGE
 
   const fakeRepository = {
@@ -145,4 +145,4 @@ test("propagates database failures", async () => {
     /Database unavailable/,
   );
 });
- */
+
